@@ -21,7 +21,8 @@ const same = (a, b) => (a.s && a.s === b.s) || (a.a && a.a === b.a);
 function add(s) { if (S.example) { S.seeds = []; S.example = false; } const r = ref(s); if (!S.seeds.some(x => same(x, r))) S.seeds.unshift(r); $('q').value = ''; $('hits').hidden = true; say(''); refresh(); }
 function toggleSaved(i) { const r = ref({ t: 's', i }), had = S.saved.some(x => same(x, r)); S.saved = had ? S.saved.filter(x => !same(x, r)) : [r, ...S.saved]; save(); draw(); return !had; }
 function heart(i) { const yes = S.saved.some(x => x.s === E.songs[i][3]); return el('button', { className: 'ic' + (yes ? ' yes' : ''), ariaLabel: (yes ? 'Unsave ' : 'Save ') + E.songs[i][0], onclick: e => { const b = e.currentTarget, y = toggleSaved(i); b.classList.toggle('yes', y); b.classList.add('pop'); } }, svg(HEART)); }
-function refresh() { const seeds = list('seeds'); save(); R = seeds.length ? E.recommend({ seeds, passedSongs: list('passedSongs').map(s => s.i), passedArtists: list('passedArtists').map(s => s.i), depth: S.depth }) : null; draw(); fresh(); }
+function refresh() { const seeds = list('seeds'); save(); R = seeds.length ? E.recommend({ seeds, passedSongs: list('passedSongs').map(s => s.i), passedArtists: list('passedArtists').map(s => s.i), depth: S.depth }) : null; draw(); fresh(); ready(); }
+let wait; function ready() { clearTimeout(wait); if (R && Player.ready()) wait = setTimeout(() => { const q = R.songs.map(r => r.i); spotifyIds(q).then(() => Player.check(q.map(track))).catch(() => {}); }, 600); }
 let calm; function fresh() { const m = $('mix'); m.classList.remove('fresh'); void m.offsetWidth; [...m.querySelectorAll('.item,.grid button')].forEach((e, n) => e.style.setProperty('--n', Math.min(n, 10))); m.classList.add('fresh'); clearTimeout(calm); calm = setTimeout(() => m.classList.remove('fresh'), 1400); }
 const why = w => w.length ? 'Because of ' + w.map(label).join(' and ') : '';
 function draw() {
@@ -49,9 +50,10 @@ async function spotifyIds(songs) { // ListenBrainz knows which Spotify tracks ma
   const need = songs.filter(i => !ids.has(i)); if (need.length) { const r = await fetch('https://labs.api.listenbrainz.org/spotify-id-from-mbid/json', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(need.map(i => ({ recording_mbid: uuid(E.songs[i][3]) }))) }); if (!r.ok) throw Error('match'); const d = new Map((await r.json()).map(x => [x.recording_mbid, x.spotify_track_ids || []])); need.forEach(i => ids.set(i, d.get(uuid(E.songs[i][3])) || [])); }
 }
 const link = i => 'https://open.spotify.com/search/' + encodeURIComponent(E.songs[i][0] + ' ' + E.songs[i][1]);
+const track = i => ({ song: i, title: E.songs[i][0], artist: E.songs[i][1], ids: ids.get(i) || [] });
 async function play(i, queue = R.songs.map(x => x.i)) {
-  if (!Player.ready()) return connectSheet(i); Player.wake(); const q = queue.slice(queue.indexOf(i)); bar({ song: i, paused: true, position: 0, duration: 0 });
-  try { await spotifyIds(q); if (!ids.get(i).length) { say(`“${E.songs[i][0]}” isn’t matched on Spotify.`); return; } await Player.play(q.filter(x => ids.get(x).length).map(x => ({ song: x, ids: ids.get(x) }))); say(''); }
+  if (!Player.ready()) return connectSheet(i); Player.wake(); const q = queue.slice(queue.indexOf(i)), was = { ...now }; bar({ song: i, paused: true, position: 0, duration: 0 });
+  try { await spotifyIds(q).catch(() => {}); if (await Player.play(q.map(track))) say(''); else { if (was.song != null) bar(was); else { now = {}; $('player').hidden = true; draw(); } say(`Spotify doesn’t have a playable version of “${E.songs[i][0]}”. Try another.`); } }
   catch (e) { say(e.message === 'premium' ? 'Spotify needs a regular Premium plan to play here.' : e.message === 'sign-in' ? 'Your Spotify sign-in expired. Connect again.' : 'Couldn’t start the music. Tap the song to try again.'); }
 }
 function bar(s) {
