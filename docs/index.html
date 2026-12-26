@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Dig</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b070c">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dig"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Unbounded:wght@600&display=swap"><link rel="stylesheet" href="style.css"></head>
+<body><div id="glow" aria-hidden="true"></div><main>
+<header><h1>What do you love?</h1><button id="spot" class="soft">Spotify</button></header>
+<form id="find" role="search"><input id="q" type="search" placeholder="A song or an artist" aria-label="Add a song or an artist" autocomplete="off"><div id="hits" hidden></div></form>
+<div id="seeds" aria-label="Your starting points"></div>
+<p id="note" role="status">Loading music…</p>
+<section id="mix" hidden>
+<div id="hero"></div>
+<div class="bar"><div class="tabs" role="tablist"><button role="tab" id="tSongs" aria-selected="true" aria-controls="list">Songs</button><button role="tab" id="tArtists" aria-selected="false" aria-controls="list">Artists</button></div>
+<select id="depth" aria-label="How familiar"><option value="0">Popular</option><option value="1">Balanced</option><option value="2">Deep cuts</option></select></div>
+<div id="list" role="tabpanel"></div></section>
+<footer><button id="paste" class="soft">Paste a list</button><button id="saved" class="soft">Saved</button><p>Recommendations from open listening data by ListenBrainz. Covers from the Cover Art Archive.</p></footer>
+</main>
+<div id="player" hidden><div id="prog"><i></i></div><div id="pc"></div><div class="t"><b id="pt"></b><span id="pa"></span></div><button id="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M7 5v14M19 6v12l-9-6z"/></svg></button><button id="toggle" aria-label="Play"></button><button id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M17 5v14M5 6v12l9-6z"/></svg></button></div>
+<dialog id="sheet"></dialog>
+<script src="engine.js"></script><script src="player.js"></script><script src="app.js"></script></body></html>
