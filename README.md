@@ -16,8 +16,17 @@ Needs Python with numpy, scipy and requests. Collection takes roughly 30 minutes
     python songmodel.py lb eval
     python songmodel.py lb ship ../docs/data
 
-## Accuracy
-Ten songs from each of 267 unseen listeners go in and 20 picks come out, none by the artists entered. On average 3.2 are songs the listener plays most (popular songs: 0.8) and 7.8 are by artists they play most (popular songs: 2.1).
+## How picks are judged
+`python songmodel.py lb testset DIR && node discovery.js DIR` hides songs from 254 listeners and measures both sides: is it right, and is it obvious? Out of 20 picks:
+
+| Level | By a top-300 artist | Artist's biggest song | By an artist they play | ...who is lesser known |
+|---|---|---|---|---|
+| Familiar | 48% | 66% | 8.4 | 3.0 |
+| Balanced | 19% | 0% | 7.0 | 3.1 |
+| Deep cuts | 0% | 0% | 4.7 | 4.6 |
+| Way out | 0% | 40% | 3.3 | 3.3 |
+
+The levels were chosen with this same test plus reading real picks, so treat the figures as a guide. For small artists the biggest song is a fair introduction, so Way out allows it.
 
 ## Credits
 Listening data: ListenBrainz. Covers: Cover Art Archive. Playback: Spotify Web Playback SDK. Spotify data is not used for recommendations.

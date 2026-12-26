@@ -82,13 +82,29 @@ if mode == 'eval':
         return out
     grid = {'popular': (0, 0), 'songs only': (1, 0), 'artists only': (0, 1), **{f'mix {a}': (a, 1) for a in (.25, .5, 1, 2)}}
     o = run(va, tr, grid); log('tuned'); b = max((k for k in o if k.startswith('mix')), key=o.get); print('--- final test on separate listeners'); run(te, np.r_[tr, va], {k: grid[k] for k in ('popular', 'songs only', 'artists only', b)}); json.dump(grid[b][0], open(os.path.join(ld, 'mix.json'), 'w')); log('done')
-if mode == 'ship':
-    out = sys.argv[3]; os.makedirs(out, exist_ok=True); al = json.load(open(os.path.join(ld, 'mix.json'))); us = np.arange(XS.shape[0]); it, M = song_model(us); ia = inartist(us); log('song model')
-    def pack(M, K, f):
-        n = np.argsort(-M, 1)[:, :K]; v = np.maximum(np.take_along_axis(M, n, 1), 0); mx = float(v.max()); q = np.round(np.sqrt(v / mx) * 255).astype(np.uint8); open(os.path.join(out, f), 'wb').write(n.astype('<u2').tobytes() + q.tobytes()); return dict(n=len(n), k=K, max=mx)
+# Fame 0..1: how many of today's sampled listeners play an artist, or their all-time audience if that says more (it leans old)
+heard = np.asarray((XA > 0).sum(0)).ravel() + 1e-9; lg = lambda x, lo, span: np.clip(np.log(np.maximum(x, 1e-9) / lo) / np.log(span), 0, 1)
+fame = np.maximum(lg(heard, 3, 50), .9 * lg(fans, 3000, 60))
+if mode in ('ship', 'testset'):   # testset: same files, but learned without the test listeners, plus their hidden songs
+    out = sys.argv[3]; os.makedirs(out, exist_ok=True); al = json.load(open(os.path.join(ld, 'mix.json'))); us = np.arange(XS.shape[0]); te = []
+    if mode == 'testset': u = np.random.default_rng(4).permutation(len(us)); te, us = u[:len(u) // 5], u[len(u) // 5:]
+    it, M = song_model(us); ia = inartist(us); log('song model')
+    def pack(M, K, f, hide=None):
+        n = np.argsort(-M, 1)[:, :K]
+        if hide is not None:   # plus matches with a mid-sized and a smaller following, so big names also lead somewhere new
+            for aim in (.6, .35):
+                D = M * np.exp(-((hide - aim) / .15) ** 2)[None, :].astype(np.float32); np.put_along_axis(D, n, -1, 1); n = np.c_[n, np.argsort(-D, 1)[:, :K]]
+        v = np.maximum(np.take_along_axis(M, n, 1), 0); mx = np.maximum(v.max(1), 1e-6); q = np.round(np.sqrt(v / mx[:, None]) * 255).astype(np.uint8)
+        open(os.path.join(out, f), 'wb').write(mx.astype('<f4').tobytes() + n.astype('<u2').tobytes() + q.tobytes()); return dict(n=len(n), k=n.shape[1])
     b64 = lambda u: base64.urlsafe_b64encode(bytes.fromhex(u.replace('-', ''))).decode()[:22] if u else ''
     def srow(i):
         m = rec[songs[i]].most_common(1)[0][0]; t, cr, _, rel, caa, cm = SU['meta'][m]; return [t, cr, int(ar[i]), b64(m), b64(cm) if caa else '', caa or 0, int(sc[i]), round(float(ia[i]), 3)]
-    info = dict(artist=pack(B, 80, 'artist.bin'), song=dict(pack(M, 50, 'song.bin'), ids=it.tolist()), mix=al)
-    json.dump(dict(info=info, artists=[[name[m], int(f), [t for t, k in sorted((tag.get(m) or {}).get('t', []), key=lambda x: -x[1])[:3]]] for m, f in zip(ids, fans)], songs=[srow(i) for i in range(S)]), open(os.path.join(out, 'catalog.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
+    info = dict(artist=pack(B, 50, 'artist.bin', fame), song=dict(pack(M, 50, 'song.bin'), ids=it.tolist()), mix=al)
+    json.dump(dict(info=info, artists=[[name[m], int(f), [t for t, k in sorted((tag.get(m) or {}).get('t', []), key=lambda x: -x[1])[:3]], round(float(h), 3)] for m, f, h in zip(ids, fans, fame)], songs=[srow(i) for i in range(S)]), open(os.path.join(out, 'catalog.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
     log({f: os.path.getsize(os.path.join(out, f)) // 1000 for f in os.listdir(out)}, 'covers', np.mean([bool(SU['meta'][rec[k].most_common(1)[0][0]][4]) for k in songs]).round(3))
+    if mode == 'testset':
+        C = []; rg = np.random.default_rng(9)
+        for x in te:
+            q = XS[x]; t = q.indices[np.argsort(-q.data)]
+            if len(t) >= 100: s = rg.choice(t[:60], 8, replace=False); C.append(dict(seeds=s.tolist(), hidden=np.setdiff1d(t, s).tolist()))
+        json.dump(C, open(os.path.join(out, 'cases.json'), 'w'))

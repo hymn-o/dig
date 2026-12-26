@@ -77,7 +77,7 @@ $('saved').onclick = () => { const s = list('saved').map(x => x.i); sheet(el('h2
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
   let msg = ''; try { if (await Player.finishSignIn()) msg = 'Spotify is connected. Tap a song to play it.'; } catch { msg = 'Spotify sign-in didn’t finish. Try connecting again.'; }
   try {
-    const get = async f => { const r = await fetch('data/' + f); if (!r.ok) throw 0; return r; }, [c, a, s] = await Promise.all([get('catalog.json').then(r => r.json()), get('artist.bin').then(r => r.arrayBuffer()), get('song.bin').then(r => r.arrayBuffer())]);
+    const get = async f => { const r = await fetch('data/' + f + '?v=3'); if (!r.ok) throw 0; return r; }, [c, a, s] = await Promise.all([get('catalog.json').then(r => r.json()), get('artist.bin').then(r => r.arrayBuffer()), get('song.bin').then(r => r.arrayBuffer())]);
     E = Discovery.create(c, a, s); songId = new Map(E.songs.map((x, i) => [x[3], i])); artId = new Map(); E.artists.forEach((x, i) => { const o = artId.get(x[0]); if (o === undefined || E.artists[o][1] < x[1]) artId.set(x[0], i); });
   } catch { return say('The music data didn’t load. Check your connection and reload.'); }
   if (S.example && !S.seeds.length) S.seeds = E.parse('Portishead - Roads\nFrank Ocean\nFleetwood Mac - Dreams').seeds.map(ref);
